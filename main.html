@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedFlow AI | Unified Health OS</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1; --primary-dark: #4f46e5;
+            --accent: #f43f5e; --success: #10b981;
+            --bg: #0f172a; --panel: #1e293b;
+            --glass: rgba(30, 41, 59, 0.7);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); color: #f8fafc; overflow: hidden; height: 100vh; }
+        .hidden { display: none !important; }
+
+        /* --- AUTH SYSTEM --- */
+        #auth-screen { 
+            height: 100vh; display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at 0% 0%, #1e1b4b 0%, #0f172a 100%);
+        }
+        .auth-container {
+            background: var(--glass); backdrop-filter: blur(20px);
+            padding: 40px; border-radius: 32px; width: 450px;
+            border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        }
+        .auth-tabs { display: flex; gap: 10px; margin-bottom: 25px; background: rgba(0,0,0,0.2); padding: 5px; border-radius: 12px; }
+        .auth-tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-radius: 8px; font-weight: 600; font-size: 14px; }
+        .auth-tab.active { background: var(--primary); color: white; }
+        
+        input, select { 
+            width: 100%; padding: 14px; margin-top: 12px; border-radius: 12px;
+            background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.1);
+            color: white; outline: none; transition: 0.3s;
+        }
+        input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.2); }
+        .btn { 
+            width: 100%; padding: 16px; margin-top: 20px; border-radius: 14px; border: none;
+            font-weight: 700; cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .btn-p { background: var(--primary); color: white; }
+        .btn-p:hover { background: var(--primary-dark); transform: translateY(-2px); }
+
+        /* --- DASHBOARD LAYOUT --- */
+        .app-container { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
+        
+        /* Sidebar */
+        .sidebar { background: #0a0f1d; padding: 30px; border-right: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; }
+        .nav-section { margin-top: 40px; flex-grow: 1; }
+        .nav-item { 
+            padding: 14px 18px; border-radius: 12px; cursor: pointer; color: #94a3b8;
+            margin-bottom: 8px; display: flex; align-items: center; gap: 12px; font-weight: 500;
+        }
+        .nav-item:hover { background: rgba(255,255,255,0.05); color: white; }
+        .nav-item.active { background: var(--primary); color: white; }
+
+        /* Main Area */
+        .main-content { padding: 40px; overflow-y: auto; background: var(--bg); position: relative; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        /* --- PATIENT: AI TIME CARDS --- */
+        .ai-status-hero {
+            background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%);
+            padding: 30px; border-radius: 24px; border: 1px solid var(--primary);
+            margin-bottom: 30px; display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px;
+        }
+        .time-box h1 { font-size: 54px; font-weight: 800; letter-spacing: -2px; }
+        .gps-badge { 
+            background: rgba(16, 185, 129, 0.2); color: var(--success);
+            padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 700;
+        }
+
+        /* --- LISTS & GRIDS --- */
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .hosp-card { 
+            background: var(--panel); padding: 24px; border-radius: 20px; 
+            border: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: 0.3s;
+        }
+        .hosp-card:hover { border-color: var(--primary); transform: translateY(-5px); }
+        .hosp-card h3 { margin-bottom: 5px; }
+        .hosp-card .meta { font-size: 13px; color: #94a3b8; display: flex; align-items: center; gap: 5px; }
+
+        /* --- DOCTOR: FLIP CARDS --- */
+        .patient-card { height: 280px; perspective: 1000px; }
+        .card-inner { 
+            position: relative; width: 100%; height: 100%; text-align: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; cursor: pointer;
+        }
+        .patient-card.flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back { 
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            border-radius: 24px; padding: 30px; border: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .card-front { background: var(--panel); }
+        .card-back { background: var(--success); transform: rotateY(180deg); color: white; }
+
+        /* SMS Simulation Toast */
+        #sms-toast {
+            position: fixed; bottom: 20px; right: 20px; background: white; color: black;
+            padding: 15px 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            display: flex; align-items: center; gap: 15px; transform: translateY(150%); transition: 0.5s; z-index: 9999;
+        }
+        #sms-toast.show { transform: translateY(0); }
+
+        /* Loader */
+        .loader { width: 30px; height: 30px; border: 3px solid #FFF; border-bottom-color: transparent; border-radius: 50%; animation: rot 1s linear infinite; }
+        @keyframes rot { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="sms-toast">
+        <div style="background: #007aff; padding: 8px; border-radius: 10px;"><i data-lucide="message-square" style="color:white"></i></div>
+        <div>
+            <strong style="display:block; font-size: 12px; color: #888;">MESSAGES (Just Now)</strong>
+            <span id="sms-text" style="font-size: 14px; font-weight: 600;"></span>
+        </div>
+    </div>
+
+    <div id="auth-screen">
+        <div class="auth-container">
+            <h1 style="text-align: center; margin-bottom: 10px;">MedFlow<span style="color:var(--primary)">.</span></h1>
+            <p style="text-align: center; color: #94a3b8; font-size: 14px; margin-bottom: 30px;">AI-Driven Virtual Queue System</p>
+            
+            <div class="auth-tabs">
+                <div class="auth-tab active" id="tab-p" onclick="setRole('patient')">Patient</div>
+                <div class="auth-tab" id="tab-d" onclick="setRole('doctor')">Doctor/Hospital</div>
+            </div>
+
+            <div id="auth-fields">
+                <input type="text" id="reg-name" placeholder="Full Name / Hospital Name">
+                <div id="patient-only-fields">
+                    <input type="number" id="reg-age" placeholder="Your Age">
+                </div>
+                <input type="text" id="reg-loc" placeholder="Your Locality (e.g., Downtown, NY)">
+                <input type="tel" id="reg-phone" placeholder="Phone Number or Google Email">
+                
+                <button class="btn btn-p" onclick="register()">Create Account & Enter</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-screen" class="app-container hidden">
+        <aside class="sidebar">
+            <h2 id="brand-name" style="font-weight: 800; letter-spacing: -1px;">MedFlow</h2>
+            <div class="nav-section" id="nav-list">
+                </div>
+            <div class="nav-item" onclick="location.reload()" style="margin-top: auto; color: var(--accent);">
+                <i data-lucide="log-out"></i> Logout
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div id="view-patient" class="hidden">
+                <header>
+                    <div>
+                        <h2 id="p-welcome">Welcome back!</h2>
+                        <p style="color:#94a3b8" id="p-loc-sub"></p>
+                    </div>
+                    <div class="gps-badge"><i data-lucide="map-pin" style="width:14px; vertical-align:middle"></i> GPS Tracking Active</div>
+                </header>
+
+                <div class="ai-status-hero">
+                    <div class="time-box">
+                        <p style="text-transform:uppercase; font-size:11px; letter-spacing:2px; opacity:0.7">AI Total Time to Care</p>
+                        <h1 id="ai-main-timer">--:--</h1>
+                        <p id="ai-breakdown" style="font-size:13px; margin-top:10px; opacity:0.8">Select a hospital to begin tracking.</p>
+                    </div>
+                    <div style="border-left: 1px solid rgba(255,255,255,0.1); padding-left: 20px;">
+                        <p style="font-size:12px; opacity:0.6">VIRTUAL QUEUE</p>
+                        <div id="p-queue-pos" style="font-size:32px; font-weight:700; margin:5px 0">0</div>
+                        <p style="font-size:12px">Patients ahead of you</p>
+                    </div>
+                </div>
+
+                <div id="hospital-selection">
+                    <h3 style="margin-bottom:20px">Choose Hospital</h3>
+                    <div class="card-grid" id="hosp-list"></div>
+                </div>
+
+                <div id="doctor-selection" class="hidden">
+                    <div style="display:flex; align-items:center; gap:15px; margin-bottom:20px">
+                        <button class="btn" style="width:auto; margin:0; padding:10px;" onclick="backToHosp()"><i data-lucide="arrow-left"></i></button>
+                        <h3 id="selected-hosp-name">Available Doctors</h3>
+                    </div>
+                    <div class="card-grid" id="doc-list"></div>
+                </div>
+            </div>
+
+            <div id="view-doctor" class="hidden">
+                <header>
+                    <div>
+                        <h1 id="d-hosp-name">Clinic Dashboard</h1>
+                        <p style="color:#94a3b8" id="d-loc-sub"></p>
+                    </div>
+                    <div style="background:var(--accent); padding:10px 20px; border-radius:12px; font-weight:800" id="emerg-count">0 Emergency</div>
+                </header>
+
+                <div style="margin-bottom:30px">
+                    <h3>Live Patient Queue</h3>
+                    <p style="color:#64748b; font-size:14px">Flip a card to manage the patient</p>
+                </div>
+
+                <div class="card-grid" id="q-container">
+                    </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // --- GLOBAL STATE ---
+        let user = { role: 'patient', name: '', age: '', loc: '', phone: '' };
+        let activeHospId = null;
+        let myBooking = null; // Stores {hospId, drId, position}
+        
+        // --- DATA MOCK ---
+        const HOSPITALS = [
+            { id: 'gen', name: 'General Hospital', loc: 'Downtown', lat: 40.7128, lng: -74.0060, docs: [{id: 1, name: 'Dr. Sarah', spec: 'General'}, {id: 2, name: 'Dr. Mike', spec: 'Physician'}] },
+            { id: 'apo', name: 'Apollo Medical', loc: 'Uptown', lat: 40.7589, lng: -73.9851, docs: [{id: 3, name: 'Dr. Aris', spec: 'Neurology'}, {id: 4, name: 'Dr. Kim', spec: 'Cardio'}] }
+        ];
+
+        // Ensure distinct queues for distinct hospitals
+        const QUEUES = {
+            'gen': [
+                { id: 101, name: 'Rahul S.', age: 24, type: 'Normal' },
+                { id: 102, name: 'Anita P.', age: 30, type: 'Emergency' }
+            ],
+            'apo': [
+                { id: 201, name: 'John D.', age: 45, type: 'Normal' }
+            ]
+        };
+
+        const AVG_CONSULT_TIME = 15; // mins
+
+        // --- CORE FUNCTIONS ---
+
+        function setRole(role) {
+            user.role = role;
+            document.getElementById('tab-p').classList.toggle('active', role === 'patient');
+            document.getElementById('tab-d').classList.toggle('active', role === 'doctor');
+            document.getElementById('patient-only-fields').classList.toggle('hidden', role === 'doctor');
+        }
+
+        function register() {
+            user.name = document.getElementById('reg-name').value;
+            user.age = document.getElementById('reg-age').value;
+            user.loc = document.getElementById('reg-loc').value;
+            user.phone = document.getElementById('reg-phone').value;
+
+            if(!user.name || !user.loc) return alert("Please fill Name and Location");
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            
+            initDashboard();
+        }
+
+        function initDashboard() {
+            if(user.role === 'patient') {
+                document.getElementById('view-patient').classList.remove('hidden');
+                document.getElementById('p-welcome').innerText = `Hello, ${user.name}`;
+                document.getElementById('p-loc-sub').innerText = `Current Location: ${user.loc}`;
+                renderNav(['Hospitals', 'My Reports', 'Settings']);
+                renderHospitals();
+                startPatientSync();
+            } else {
+                document.getElementById('view-doctor').classList.remove('hidden');
+                document.getElementById('d-hosp-name').innerText = user.name;
+                document.getElementById('d-loc-sub').innerText = `Authorized Center: ${user.loc}`;
+                renderNav(['Queue Management', 'Upload Reports', 'Staff List']);
+                renderDoctorQueue();
+                startDoctorSync();
+            }
+        }
+
+        function renderNav(items) {
+            const list = document.getElementById('nav-list');
+            list.innerHTML = items.map((item, i) => `
+                <div class="nav-item ${i === 0 ? 'active' : ''}">
+                    <i data-lucide="${getIcon(item)}"></i> ${item}
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function getIcon(item) {
+            if(item.includes('Hosp')) return 'building-2';
+            if(item.includes('Queue')) return 'users';
+            if(item.includes('Reports')) return 'file-text';
+            return 'settings';
+        }
+
+        // --- PATIENT WORKFLOW ---
+
+        function renderHospitals() {
+            const container = document.getElementById('hosp-list');
+            container.innerHTML = HOSPITALS.map(h => `
+                <div class="hosp-card" onclick="selectHospital('${h.id}')">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:10px">
+                        <strong>${h.name}</strong>
+                        <span style="font-size:10px; background:var(--success); padding:3px 8px; border-radius:10px">0.8 km</span>
+                    </div>
+                    <p class="meta"><i data-lucide="map-pin" style="width:12px"></i> ${h.loc}</p>
+                    <p class="meta"><i data-lucide="users" style="width:12px"></i> ${QUEUES[h.id].length} in queue</p>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function selectHospital(id) {
+            activeHospId = id;
+            const h = HOSPITALS.find(x => x.id === id);
+            document.getElementById('hospital-selection').classList.add('hidden');
+            document.getElementById('doctor-selection').classList.remove('hidden');
+            document.getElementById('selected-hosp-name').innerText = `${h.name} - Select Doctor`;
+
+            const dList = document.getElementById('doc-list');
+            dList.innerHTML = h.docs.map(d => `
+                <div class="hosp-card">
+                    <strong>${d.name}</strong>
+                    <p style="font-size:12px; color:var(--primary)">${d.spec}</p>
+                    <div style="display:flex; gap:10px; margin-top:15px">
+                        <button class="btn btn-p" style="margin:0; font-size:12px" onclick="book('Normal', '${d.name}')">Normal</button>
+                        <button class="btn" style="margin:0; font-size:12px; background:var(--accent)" onclick="book('Emergency', '${d.name}')">Emergency</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function backToHosp() {
+            document.getElementById('hospital-selection').classList.remove('hidden');
+            document.getElementById('doctor-selection').classList.add('hidden');
+        }
+
+        function book(type, dr) {
+            const queue = QUEUES[activeHospId];
+            const newPos = queue.length + 1;
+            
+            myBooking = { hospId: activeHospId, pos: newPos, dr: dr };
+            
+            queue.push({ id: Date.now(), name: user.name, age: user.age, type: type });
+            localStorage.setItem('medQueues', JSON.stringify(QUEUES));
+
+            alert(`Appointment Booked with ${dr}! You are at position #${newPos}`);
+            sendSMS(`MedFlow: Appointment confirmed at ${HOSPITALS.find(x=>x.id===activeHospId).name}. Token #${newPos}.`);
+            
+            backToHosp();
+            updateAI();
+        }
+
+        // --- THE HEART: AI TIME PREDICTION & GPS ---
+
+        function startPatientSync() {
+            setInterval(() => {
+                if(myBooking) {
+                    // Fetch fresh data from "server" (localStorage simulation)
+                    const updatedQueues = JSON.parse(localStorage.getItem('medQueues')) || QUEUES;
+                    const currentQueue = updatedQueues[myBooking.hospId];
+                    
+                    // Logic: Find my index in the current queue
+                    const myIdx = currentQueue.findIndex(p => p.name === user.name);
+                    
+                    if(myIdx === -1) {
+                        myBooking = null;
+                        document.getElementById('ai-main-timer').innerText = "--:--";
+                        document.getElementById('p-queue-pos').innerText = "0";
+                        document.getElementById('ai-breakdown').innerText = "Session Completed. Thank you!";
+                        sendSMS("MedFlow: Your check-up is complete. Reports will be uploaded shortly.");
+                    } else {
+                        myBooking.pos = myIdx + 1;
+                        updateAI();
+                    }
+                }
+            }, 3000);
+        }
+
+        function updateAI() {
+            if(!myBooking) return;
+
+            // 1. Queue Time
+            const waitTime = (myBooking.pos - 1) * AVG_CONSULT_TIME;
+
+            // 2. GPS / Distance Time (Simulated)
+            const travelTime = 12; // Let's say 12 mins fixed for demo GPS tracking
+            
+            const totalMins = waitTime + travelTime;
+            
+            document.getElementById('ai-main-timer').innerText = `${totalMins} mins`;
+            document.getElementById('p-queue-pos').innerText = myBooking.pos - 1;
+            document.getElementById('ai-breakdown').innerText = 
+                `Wait: ${waitTime}m | Travel: ${travelTime}m | GPS: Tracking active`;
+
+            // SMS Trigger at position 2
+            if(myBooking.pos === 2) {
+                sendSMS("MedFlow: You are next! Please arrive at the doctor's cabin now.");
+            }
+        }
+
+        // --- DOCTOR WORKFLOW ---
+
+        function renderDoctorQueue() {
+            // Doctors see the queue for "General Hospital" in this demo
+            const queue = QUEUES['gen']; 
+            const container = document.getElementById('q-container');
+            
+            const emerg = queue.filter(p => p.type === 'Emergency').length;
+            document.getElementById('emerg-count').innerText = `${emerg} Emergency`;
+
+            container.innerHTML = queue.map((p, idx) => `
+                <div class="patient-card" id="card-${p.id}" onclick="this.classList.toggle('flipped')">
+                    <div class="card-inner">
+                        <div class="card-front">
+                            <span style="color:${p.type==='Emergency' ? 'var(--accent)' : 'var(--primary)'}; font-weight:800">#${idx+1}</span>
+                            <h2 style="margin:10px 0">${p.name}</h2>
+                            <p style="font-size:13px; color:#94a3b8">Age: ${p.age} | ${p.type}</p>
+                            <div style="margin-top:20px; font-size:11px; opacity:0.5">Click to process</div>
+                        </div>
+                        <div class="card-back" id="back-${p.id}">
+                            <i data-lucide="user-check" style="margin-bottom:15px"></i>
+                            <button class="btn" style="background:white; color:black; font-size:12px" onclick="markComplete(${p.id}, event)">
+                                Mark as Completed
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function markComplete(id, e) {
+            e.stopPropagation();
+            const back = document.getElementById(`back-${id}`);
+            const card = document.getElementById(`card-${id}`);
+            back.innerHTML = `<div class="loader"></div>`;
+
+            setTimeout(() => {
+                QUEUES['gen'] = QUEUES['gen'].filter(p => p.id !== id);
+                localStorage.setItem('medQueues', JSON.stringify(QUEUES));
+                
+                card.style.transform = "scale(0) translateY(-100px)";
+                card.style.opacity = "0";
+                
+                setTimeout(() => renderDoctorQueue(), 500);
+            }, 1000);
+        }
+
+        function startDoctorSync() {
+            setInterval(() => {
+                // If a patient books, update doctor view automatically
+                const storage = JSON.parse(localStorage.getItem('medQueues'));
+                if(storage && storage['gen'].length !== QUEUES['gen'].length) {
+                    QUEUES['gen'] = storage['gen'];
+                    renderDoctorQueue();
+                }
+            }, 3000);
+        }
+
+        // --- UTILS ---
+        function sendSMS(text) {
+            const toast = document.getElementById('sms-toast');
+            document.getElementById('sms-text').innerText = text;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 5000);
+        }
+
+        // Persistent storage initialization
+        localStorage.setItem('medQueues', JSON.stringify(QUEUES));
+
+    </script>
+</body>
+</html>
